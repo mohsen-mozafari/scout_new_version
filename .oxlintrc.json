@@ -1,0 +1,139 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "env": {
+    "browser": true,
+    "node": true,
+    "es2024": true,
+    "react-native": true
+  },
+  "plugins": ["react", "typescript", "import", "unicorn"],
+  "jsPlugins": [
+    { "name": "custom", "specifier": "./eslint-rules/require-asset-exists.js" },
+    { "name": "store", "specifier": "./eslint-rules/no-unstable-zustand-selector.js" },
+    { "name": "compat", "specifier": "./eslint-rules/no-to-sorted.js" },
+    { "name": "media", "specifier": "./eslint-rules/require-explicit-image-size.js" },
+    { "name": "env", "specifier": "./eslint-rules/expo-env-vars.js" },
+    { "name": "layout", "specifier": "./eslint-rules/require-horizontal-safe-area.js" },
+    { "name": "better-tailwindcss", "specifier": "eslint-plugin-better-tailwindcss" }
+  ],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "options": {
+    "typeAware": true,
+    "typeCheck": true
+  },
+  "settings": {
+    "react": { "version": "19.3.0" },
+    "better-tailwindcss": {
+      "entryPoint": "global.css",
+      "detectComponentClasses": true,
+      "selectors": [
+        { "kind": "attribute", "name": "^(?:className|[a-z][A-Za-z]*ClassName)$" },
+        {
+          "kind": "attribute",
+          "name": "^(?:className|[a-z][A-Za-z]*ClassName)$",
+          "match": [{ "type": "strings" }]
+        },
+        {
+          "kind": "callee",
+          "name": "^(?:cn|clsx|cx|twMerge|twJoin)$",
+          "match": [{ "type": "strings" }]
+        },
+        { "kind": "callee", "name": "^(?:cn|clsx|cx)$", "match": [{ "type": "objectKeys" }] },
+        { "kind": "callee", "name": "^(?:cva|tv)$", "match": [{ "type": "strings" }] },
+        {
+          "kind": "callee",
+          "name": "^(?:cva|tv)$",
+          "match": [{ "type": "objectValues", "path": "^(?:base|slots.*|variants.*)$" }]
+        },
+        {
+          "kind": "callee",
+          "name": "^(?:cva|tv)$",
+          "match": [
+            {
+              "type": "objectValues",
+              "path": "^compound(?:Variants|Slots)\\[\\d+\\]\\.(?:className|class).*$"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "rules": {
+    "custom/require-asset-exists": "error",
+    "better-tailwindcss/no-unknown-classes": "error",
+    "store/no-unstable-zustand-selector": "error",
+    "compat/no-to-sorted": "error",
+    "media/require-explicit-image-size": "error",
+    "unicorn/no-array-sort": "off",
+    "env/no-env-var-destructuring": "error",
+    "env/no-dynamic-env-var": "error",
+    "layout/require-horizontal-safe-area": "error",
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["@react-navigation/*", "@react-navigation/*/**"],
+            "message": "Import navigation APIs from expo-router or its documented subpaths."
+          }
+        ]
+      }
+    ],
+    "react/react-in-jsx-scope": "off",
+    "react/display-name": "off",
+    "react/no-unescaped-entities": "warn",
+    "react/jsx-no-constructed-context-values": "error",
+    "react/no-array-index-key": "warn",
+    "react/style-prop-object": ["warn", { "allow": ["StatusBar"] }],
+    "react/no-unstable-nested-components": ["error", { "allowAsProps": true }],
+    "react-hooks/rules-of-hooks": "error",
+    "react-hooks/exhaustive-deps": "error",
+    "react/static-components": "error",
+    "react/use-memo": "error",
+    "react/void-use-memo": "error",
+    "react/preserve-manual-memoization": "error",
+    "react/incompatible-library": "warn",
+    "react/immutability": "error",
+    "react/globals": "error",
+    "react/refs": "error",
+    "react/set-state-in-effect": "error",
+    "react/error-boundaries": "error",
+    "react/purity": "error",
+    "react/set-state-in-render": "error",
+    "react/unsupported-syntax": "warn",
+    "@typescript-eslint/no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_",
+        "caughtErrorsIgnorePattern": "^_",
+        "ignoreRestSiblings": true
+      }
+    ]
+  },
+  "ignorePatterns": [
+    "dist",
+    "context",
+    ".expo",
+    "node_modules",
+    "android/app/build",
+    "uniwind-types.d.ts"
+  ],
+  "overrides": [
+    {
+      "files": ["metro.config.cjs", "*.config.js"],
+      "env": { "node": true }
+    },
+    {
+      "files": ["**/*.d.ts"],
+      "rules": {}
+    },
+    {
+      "files": ["lib/notifications.ts"],
+      "rules": { "import/no-unassigned-import": "off" }
+    }
+  ]
+}

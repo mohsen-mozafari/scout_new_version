@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+version = "1.0.0"
+
+android {
+  namespace 'me.bilt.scout.translation'
+}
+
+dependencies {
+  implementation 'com.google.mlkit:translate:17.0.3'
+  implementation 'com.google.android.gms:play-services-base:18.5.0'
+}

@@ -1,0 +1,170 @@
+name: Android Signed Release APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  signed-release-apk:
+    name: Build one signed release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out the exact source revision
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android toolchain required by Expo SDK 58 / React Native 0.88
+        shell: bash
+        run: |
+          set -euo pipefail
+          package_list="$RUNNER_TEMP/android-sdk-packages.txt"
+          android sdk list --all --canary | tee "$package_list"
+          grep -Fq "platforms/android-37" "$package_list" || {
+            echo "::error::Android SDK Platform 37 is not available in the configured Android SDK channels."
+            exit 1
+          }
+          android sdk install --canary \
+            platforms/android-37 \
+            build-tools/37.0.0 \
+            ndk/27.1.12297006 \
+            cmake/3.22.1
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk_root"
+          {
+            echo "ANDROID_HOME=$sdk_root"
+            echo "ANDROID_SDK_ROOT=$sdk_root"
+            echo "ANDROID_BUILD_TOOLS=37.0.0"
+          } >> "$GITHUB_ENV"
+
+      - name: Install locked JavaScript dependencies
+        run: npm ci
+
+      - name: Type-check and lint source
+        run: npm run lint
+
+      - name: Check CSS
+        run: npm run lint:css
+
+      - name: Check Expo dependency compatibility
+        run: npm run expo-check
+
+      - name: Run Scout regression tests
+        run: npm test
+
+      - name: Verify that Expo autolinks the Android translation module
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx expo-modules-autolinking resolve --platform android --json > "$RUNNER_TEMP/expo-autolinking-android.json"
+          grep -Fq 'me.bilt.scout.translation.ScoutTranslationModule' "$RUNNER_TEMP/expo-autolinking-android.json"
+
+      - name: Restore and verify the dedicated release keystore
+        shell: bash
+        env:
+          SCOUT_SIGNING_KEYSTORE_BASE64: ${{ secrets.SCOUT_SIGNING_KEYSTORE_BASE64 }}
+          SCOUT_SIGNING_ALIAS: ${{ secrets.SCOUT_SIGNING_ALIAS }}
+          SCOUT_STORE_PASSWORD: ${{ secrets.SCOUT_STORE_PASSWORD }}
+          SCOUT_KEY_PASSWORD: ${{ secrets.SCOUT_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${SCOUT_SIGNING_KEYSTORE_BASE64:?Missing SCOUT_SIGNING_KEYSTORE_BASE64 repository secret}"
+          : "${SCOUT_SIGNING_ALIAS:?Missing SCOUT_SIGNING_ALIAS repository secret}"
+          : "${SCOUT_STORE_PASSWORD:?Missing SCOUT_STORE_PASSWORD repository secret}"
+          : "${SCOUT_KEY_PASSWORD:?Missing SCOUT_KEY_PASSWORD repository secret}"
+
+          signing_dir="$RUNNER_TEMP/mohsenscout-signing"
+          mkdir -p "$signing_dir"
+          keystore="$signing_dir/MOHSEN-SCOUT-release-key.jks"
+          printf '%s' "$SCOUT_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          chmod 600 "$keystore"
+
+          key_info="$RUNNER_TEMP/mohsenscout-signing-key-info.txt"
+          keytool -list -v -keystore "$keystore" \
+            -storepass "$SCOUT_STORE_PASSWORD" \
+            -alias "$SCOUT_SIGNING_ALIAS" > "$key_info"
+
+          actual_fingerprint="$(awk -F': ' '/SHA256: / { gsub(":", "", $2); print tolower($2); exit }' "$key_info")"
+          expected_fingerprint="f0907312e5e874dd69c6d142b7160dd2ffac739e332203929776a0feb485f24a"
+          if [[ "$actual_fingerprint" != "$expected_fingerprint" ]]; then
+            echo "::error::The configured keystore certificate does not match the MOHSEN SCOUT release certificate."
+            exit 1
+          fi
+
+          echo "SCOUT_SIGNING_KEYSTORE=$keystore" >> "$GITHUB_ENV"
+          echo "Release keystore and certificate fingerprint verified."
+
+      - name: Build, align, sign and verify the ARM64 Release APK
+        shell: bash
+        env:
+          SCOUT_SIGNING_ALIAS: ${{ secrets.SCOUT_SIGNING_ALIAS }}
+          SCOUT_STORE_PASSWORD: ${{ secrets.SCOUT_STORE_PASSWORD }}
+          SCOUT_KEY_PASSWORD: ${{ secrets.SCOUT_KEY_PASSWORD }}
+          ANDROID_BUILD_TOOLS: '37.0.0'
+        run: bash scripts/android-release.sh
+
+      - name: Verify the single APK, package identity and signing certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="dist/android/MOHSEN-SCOUT-release.apk"
+          test -s "$apk"
+
+          mapfile -t apks < <(find dist/android -maxdepth 1 -type f -name '*.apk' -print)
+          if [[ "${#apks[@]}" -ne 1 || "${apks[0]}" != "$apk" ]]; then
+            echo "::error::Expected exactly one APK: the signed Release APK."
+            exit 1
+          fi
+
+          package_info="$("$ANDROID_SDK_ROOT/build-tools/37.0.0/aapt" dump badging "$apk" | grep "^package:")"
+          grep -Fq "name='me.bilt.mohsenscout.standalone'" <<< "$package_info"
+          grep -Fq "versionCode='2'" <<< "$package_info"
+          grep -Fq "versionName='1.0.1'" <<< "$package_info"
+
+          apk_abis="$(unzip -Z1 "$apk" | awk -F/ '$1 == "lib" && NF >= 3 { print $2 }' | sort -u)"
+          if [[ "$apk_abis" != "arm64-v8a" ]]; then
+            echo "::error::Expected an ARM64-only APK; found ABI directories: ${apk_abis:-none}"
+            exit 1
+          fi
+
+          "$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apk-signature.txt"
+          grep -Fq "f0907312e5e874dd69c6d142b7160dd2ffac739e332203929776a0feb485f24a" "$RUNNER_TEMP/apk-signature.txt"
+
+          {
+            echo "### MOHSEN SCOUT Release APK"
+            echo "- Source commit: $GITHUB_SHA"
+            echo "- Package: me.bilt.mohsenscout.standalone"
+            echo "- Version: 1.0.1 (versionCode 2)"
+            echo "- Build: signed ARM64 Release APK only"
+            echo "- SHA-256:"
+            echo '  ```'
+            sha256sum "$apk"
+            echo '  ```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the one signed Release APK
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/android/MOHSEN-SCOUT-release.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 30

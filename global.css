@@ -1,0 +1,77 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+@import 'tailwindcss';
+@import 'uniwind';
+
+@import 'heroui-native/styles';
+
+/*
+ * HeroUI Native + Uniwind tokens
+ *
+ * HeroUI component variants compile to semantic utilities such as bg-accent,
+ * text-accent-foreground, bg-default, and text-foreground. The imported
+ * heroui-native/styles package defines the default semantic theme and maps it
+ * to --color-* Tailwind utilities.
+ *
+ * When changing brand colors, override semantic tokens inside Uniwind theme
+ * variants. Do not put --accent only in a plain :root block: web may look
+ * correct through CSS cascade order while Expo Go/native keeps HeroUI's
+ * default blue from the active light/dark theme table.
+ *
+ * Example:
+ *
+ * @layer theme {
+ *   :root {
+ *     @variant light {
+ *       --accent: oklch(0.63 0.18 148);
+ *       --accent-foreground: oklch(0.99 0 0);
+ *       --focus: var(--accent);
+ *     }
+ *
+ *     @variant dark {
+ *       --accent: oklch(0.63 0.18 148);
+ *       --accent-foreground: oklch(0.99 0 0);
+ *       --focus: var(--accent);
+ *     }
+ *   }
+ * }
+ */
+
+@source './node_modules/heroui-native/lib';
+
+@layer theme {
+  :root {
+    @variant light {
+      --background: oklch(0.98 0.007 250);
+      --foreground: oklch(0.18 0.026 253);
+      --surface: oklch(0.96 0.01 250);
+      --surface-foreground: var(--foreground);
+      --accent: oklch(0.42 0.11 226);
+      --accent-foreground: oklch(0.99 0 0);
+      --muted: oklch(0.45 0.035 252);
+      --border: oklch(0.78 0.022 249);
+      --focus: var(--accent);
+    }
+    @variant dark {
+      --background: oklch(0 0 0);
+      --foreground: oklch(0.97 0.012 253);
+      --surface: oklch(0.173 0 0);
+      --surface-foreground: var(--foreground);
+      --accent: oklch(0.86 0.105 208);
+      --accent-foreground: oklch(0.17 0.025 226);
+      --muted: oklch(0.76 0.04 258);
+      --border: oklch(0.29 0.036 259);
+      --focus: var(--accent);
+    }
+  }
+}
+
+/* Calculated HeroUI color tokens are registered for web in lib/registerColorTokens.ts. */
+
+/* Web only: Apple's system font where it exists, then Inter. Native keeps the platform font. */
+.hero-text {
+  @variant web {
+    font-family:
+      -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  }
+}
