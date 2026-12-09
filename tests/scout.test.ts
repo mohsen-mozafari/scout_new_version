@@ -551,20 +551,20 @@ void test('Full Article Reader extracts clean article paragraphs from HTML', () 
   assert.ok(!extracted.paragraphs.join(' ').includes('alert(1)'));
 });
 
-void test('MOHSEN SCOUT AI standalone identity and APK output are aligned', async () => {
+void test('MOHSEN SCOUT NEXT upgrade identity and APK output are aligned', async () => {
   const appConfig = await readFile(new URL('../app.config.ts', import.meta.url), 'utf8');
   const script = await readFile(new URL('../scripts/android-release.sh', import.meta.url), 'utf8');
   const workflow = await readFile(
     new URL('../.github/workflows/android-release.yml', import.meta.url),
     'utf8',
   );
-  assert.match(appConfig, /name:\s*'MOHSEN SCOUT AI'/);
-  assert.match(appConfig, /slug:\s*'mohsen-scout-ai'/);
-  assert.match(appConfig, /scheme:\s*'mohsenscoutai'/);
-  assert.match(appConfig, /me\.bilt\.mohsenscout\.ai/);
-  assert.match(script, /MOHSEN-SCOUT-AI-release\.apk/);
-  assert.match(workflow, /me\.bilt\.mohsenscout\.ai/);
-  assert.match(workflow, /MOHSEN-SCOUT-AI-release\.apk/);
+  assert.match(appConfig, /name:\s*'MOHSEN SCOUT NEXT'/);
+  assert.match(appConfig, /slug:\s*'mohsenscout-next'/);
+  assert.match(appConfig, /scheme:\s*'mohsenscoutnext'/);
+  assert.match(appConfig, /com\.mohsenmozafari\.scoutnext/);
+  assert.match(script, /MOHSEN-SCOUT-release\.apk/);
+  assert.match(workflow, /com\.mohsenmozafari\.scoutnext/);
+  assert.match(workflow, /MOHSEN-SCOUT-release\.apk/);
 });
 
 void test('Signal engine detects Outliers, Content Gaps, and builds a ready prompt', () => {
