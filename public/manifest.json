@@ -1,7 +1,7 @@
 {
-  "name": "MOHSEN SCOUT",
-  "short_name": "SCOUT",
-  "description": "Space news and YouTube research",
+  "name": "MOHSEN SCOUT NEXT",
+  "short_name": "SCOUT NEXT",
+  "description": "Space news, YouTube research and Gemini AI analysis",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

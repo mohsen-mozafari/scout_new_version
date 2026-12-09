@@ -82,6 +82,7 @@ const videoSchema = z.object({
   title: z.string(),
   description: z.string().default(''),
   channel: z.string(),
+  channelId: z.string().optional(),
   date: z.string().optional(),
   image: z.string().optional(),
   duration: z.string().optional(),

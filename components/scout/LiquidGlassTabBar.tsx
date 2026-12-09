@@ -1,5 +1,5 @@
 import { BlurView } from 'expo-blur';
-import { Bookmark, MonitorPlay, Orbit, Search } from 'lucide-react-native';
+import { Bookmark, MonitorPlay, Orbit, Search, Sparkles } from 'lucide-react-native';
 import { memo, useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
@@ -67,6 +67,9 @@ const TabIcon = memo(function TabIcon({
   }
   if (name === 'youtube-search') {
     return <Search size={size} color={color} strokeWidth={strokeWidth} />;
+  }
+  if (name === 'ai-studio') {
+    return <Sparkles size={size} color={color} strokeWidth={strokeWidth} />;
   }
   if (name === 'library') {
     return <Bookmark size={size} color={color} strokeWidth={strokeWidth} />;

@@ -10,6 +10,8 @@ import {
   Image as ImageIcon,
   Languages,
   Play,
+  Radio,
+  Sparkles,
   TrendingUp,
 } from 'lucide-react-native';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -22,6 +24,7 @@ import {
   formatVideoBrief,
   useResearch,
 } from '@/lib/scout/research-store';
+import type { OutlierSignal } from '@/lib/scout/signals';
 import { ink } from '@/lib/scout/theme';
 import {
   translateVideo,
@@ -35,13 +38,19 @@ const EMPTY_NOTES: never[] = [];
 export const VideoCard = memo(function VideoCard({
   video,
   saved,
+  outlier,
   onPlay,
   onToggleSave,
+  onAnalyzeVideo,
+  onAnalyzeChannel,
 }: {
   video: Video;
   saved: boolean;
+  outlier?: OutlierSignal;
   onPlay: (video: Video) => void;
   onToggleSave: (video: Video) => void;
+  onAnalyzeVideo?: (video: Video) => void;
+  onAnalyzeChannel?: (video: Video) => void;
 }) {
   const [linkError, setLinkError] = useState('');
   const [bilingual, setBilingual] = useState(false);
@@ -145,29 +154,41 @@ export const VideoCard = memo(function VideoCard({
           </PressableFeedback>
         )}
 
-        {velocity && (
+        {outlier?.isOutlier ? (
           <View
             pointerEvents="none"
-            style={[
-              styles.velocityOverlay,
-              velocity.trending ? styles.velocityTrending : styles.velocityNormal,
-            ]}
+            style={[styles.velocityOverlay, styles.velocityTrending]}
           >
-            <TrendingUp
-              size={10.5}
-              color={velocity.trending ? ink.amber : ink.accent}
-              strokeWidth={2.2}
-            />
-            <Text
-              numberOfLines={1}
-              style={[
-                styles.velocityText,
-                { color: velocity.trending ? ink.amber : ink.accent },
-              ]}
-            >
-              {velocity.label}
+            <TrendingUp size={10.5} color={ink.amber} strokeWidth={2.2} />
+            <Text numberOfLines={1} style={[styles.velocityText, { color: ink.amber }]}>
+              Outlier · {outlier.badgeLabel}
             </Text>
           </View>
+        ) : (
+          velocity && (
+            <View
+              pointerEvents="none"
+              style={[
+                styles.velocityOverlay,
+                velocity.trending ? styles.velocityTrending : styles.velocityNormal,
+              ]}
+            >
+              <TrendingUp
+                size={10.5}
+                color={velocity.trending ? ink.amber : ink.accent}
+                strokeWidth={2.2}
+              />
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.velocityText,
+                  { color: velocity.trending ? ink.amber : ink.accent },
+                ]}
+              >
+                {velocity.label}
+              </Text>
+            </View>
+          )
         )}
 
         {!!video.duration && (
@@ -226,6 +247,20 @@ export const VideoCard = memo(function VideoCard({
             onPress={() => void handleToggleBilingual()}
             icon={<Languages size={13} color={ink.accent} strokeWidth={1.85} />}
           />
+          {onAnalyzeVideo && (
+            <Action
+              title="تحلیل ویدیو"
+              onPress={() => onAnalyzeVideo(video)}
+              icon={<Sparkles size={13} color={ink.accent} strokeWidth={1.85} />}
+            />
+          )}
+          {onAnalyzeChannel && (
+            <Action
+              title="تحلیل کانال"
+              onPress={() => onAnalyzeChannel(video)}
+              icon={<Radio size={13} color={ink.nebula} strokeWidth={1.85} />}
+            />
+          )}
           <Action
             title={saved ? 'Saved' : 'Save'}
             primary={saved}

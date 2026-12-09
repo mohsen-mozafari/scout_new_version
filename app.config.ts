@@ -16,7 +16,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     icon: './public/icons/scout-1024.png',
     backgroundColor: splash.backgroundColor,
     slug: 'mohsenscout-next',
-    version: process.env.BILT_APP_VERSION ?? '1.0.0',
+    version: process.env.BILT_APP_VERSION ?? '1.0.1',
     orientation: 'portrait',
     userInterfaceStyle: 'dark',
     scheme: 'mohsenscoutnext',
@@ -54,7 +54,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     android: {
       package: 'com.mohsenmozafari.scoutnext',
-      versionCode: 1,
+      versionCode: 2,
       blockedPermissions: [
         'android.permission.READ_EXTERNAL_STORAGE',
         'android.permission.READ_MEDIA_IMAGES',

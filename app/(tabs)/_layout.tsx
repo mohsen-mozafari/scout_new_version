@@ -11,6 +11,7 @@ const views = [
   { name: 'index', href: '/', title: 'Space', label: 'Space News' },
   { name: 'youtube-news', href: '/youtube-news', title: 'Yt news', label: 'Yt news' },
   { name: 'youtube-search', href: '/youtube-search', title: 'Youtube', label: 'Youtube' },
+  { name: 'ai-studio', href: '/ai-studio', title: 'AI', label: 'AI Studio' },
   { name: 'library', href: '/library', title: 'Library', label: 'Research Library' },
 ] as const;
 

@@ -12,6 +12,7 @@ const snippet = z
   .object({
     title: text,
     description: text,
+    channelId: text,
     channelTitle: text,
     publishedAt: text,
     liveBroadcastContent: text,
@@ -50,6 +51,7 @@ export type Video = {
   title: string;
   description: string;
   channel: string;
+  channelId?: string;
   date?: string;
   image?: string;
   duration?: string;
@@ -203,6 +205,7 @@ export function mapVideos(hits: Hit[], details: Details[]): Video[] {
         title: decodeHTML(data.title),
         description: decodeHTML(data.description ?? ''),
         channel: decodeHTML(data.channelTitle ?? ''),
+        channelId: data.channelId ?? searchSnippet?.channelId,
         date: data.publishedAt,
         image: raw ? httpUrl(raw) : undefined,
         duration: formatDuration(info?.contentDetails?.duration),

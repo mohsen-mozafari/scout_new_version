@@ -33,6 +33,15 @@ import {
   restoreGlossaryTerms,
 } from '../lib/scout/research-utils';
 import { launchYouTube, youtubeThumbnails, youtubeWatchUrl } from '../lib/scout/youtube-links';
+import {
+  buildDailySignalPrompt,
+  detectContentGaps,
+  detectOutliers,
+} from '../lib/scout/signals';
+import {
+  parseYouTubeTarget,
+  selectComparisonThumbnails,
+} from '../lib/scout/youtube-intel';
 
 const nasa = { name: 'NASA', official: true, site: 'https://example.test/' };
 const rss = `<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><item><title>Webb &amp; Hubble</title><link>https://example.test/story?ref=abc%20def&amp;utm_source=feed</link><pubDate>Thu, 03 Dec 2026 10:00:00 GMT</pubDate><description><![CDATA[<p>A summary.</p>]]></description><content:encoded><![CDATA[<p>First paragraph.</p><p>Second paragraph.</p>]]></content:encoded><media:thumbnail url="https://example.test/photo.jpg"/></item><item><title>Missing content</title><link>/short</link><pubDate>Unknown</pubDate></item><item><title>Skip unsafe link</title><link>javascript:alert(1)</link></item></channel></rss>`;
@@ -540,4 +549,132 @@ void test('Full Article Reader extracts clean article paragraphs from HTML', () 
   assert.equal(extracted.paragraphs.length, 2);
   assert.match(extracted.paragraphs[0], /Jupiter moons/);
   assert.ok(!extracted.paragraphs.join(' ').includes('alert(1)'));
+});
+
+void test('MOHSEN SCOUT AI standalone identity and APK output are aligned', async () => {
+  const appConfig = await readFile(new URL('../app.config.ts', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../scripts/android-release.sh', import.meta.url), 'utf8');
+  const workflow = await readFile(
+    new URL('../.github/workflows/android-release.yml', import.meta.url),
+    'utf8',
+  );
+  assert.match(appConfig, /name:\s*'MOHSEN SCOUT AI'/);
+  assert.match(appConfig, /slug:\s*'mohsen-scout-ai'/);
+  assert.match(appConfig, /scheme:\s*'mohsenscoutai'/);
+  assert.match(appConfig, /me\.bilt\.mohsenscout\.ai/);
+  assert.match(script, /MOHSEN-SCOUT-AI-release\.apk/);
+  assert.match(workflow, /me\.bilt\.mohsenscout\.ai/);
+  assert.match(workflow, /MOHSEN-SCOUT-AI-release\.apk/);
+});
+
+void test('Signal engine detects Outliers, Content Gaps, and builds a ready prompt', () => {
+  const now = Date.now();
+  const recentIso = new Date(now - 2 * 3600_000).toISOString();
+  const videos = [
+    {
+      id: 'v1',
+      title: 'Normal Starship Update',
+      description: '',
+      channel: 'Space Lab',
+      channelId: 'UC1',
+      date: recentIso,
+      stats: [{ label: 'views', count: '10,000' }],
+    },
+    {
+      id: 'v2',
+      title: 'Another Normal Update',
+      description: '',
+      channel: 'Space Lab',
+      channelId: 'UC1',
+      date: recentIso,
+      stats: [{ label: 'views', count: '12,000' }],
+    },
+    {
+      id: 'v3',
+      title: 'Breakout Starship Catch',
+      description: '',
+      channel: 'Space Lab',
+      channelId: 'UC1',
+      date: recentIso,
+      stats: [{ label: 'views', count: '88,000' }],
+    },
+  ];
+
+  const outliers = detectOutliers(videos);
+  assert.equal(outliers.v3.isOutlier, true);
+  assert.ok(outliers.v3.ratio >= 2.2);
+  assert.equal(outliers.v1.isOutlier, false);
+
+  const stories = [
+    {
+      id: 's1',
+      title: 'Europa Clipper reveals icy plume chemistry around Jupiter',
+      summary: 'NASA spacecraft captures fresh spectroscopic data.',
+      body: 'NASA spacecraft captures fresh spectroscopic data.',
+      source: 'NASA',
+      publisher: 'NASA',
+      official: true,
+      url: 'https://nasa.gov/europa',
+      date: now - 3600_000,
+    },
+    {
+      id: 's2',
+      title: 'Starship booster catch update from Boca Chica',
+      summary: 'Another Starship test update.',
+      body: 'Another Starship test update.',
+      source: 'SpaceX',
+      publisher: 'SpaceX',
+      official: true,
+      url: 'https://spacex.com/starship',
+      date: now - 3600_000,
+    },
+  ];
+
+  const gaps = detectContentGaps(stories, videos, now);
+  assert.ok(gaps.length >= 1);
+  assert.match(gaps[0].headline, /Europa Clipper/);
+
+  const prompt = buildDailySignalPrompt({
+    stories,
+    videos,
+    outliers,
+    gaps,
+  });
+  assert.match(prompt, /Breakout Starship Catch/);
+  assert.match(prompt, /Europa Clipper/);
+});
+
+void test('YouTube target parser and comparison thumbnail selector handle URLs, handles, and outlier mixes', () => {
+  const yt1 = parseYouTubeTarget('https://youtu.be/dQw4w9WgXcQ');
+  assert.equal(yt1?.kind, 'video');
+  assert.equal(yt1?.kind === 'video' ? yt1.videoId : '', 'dQw4w9WgXcQ');
+
+  const yt2 = parseYouTubeTarget('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42');
+  assert.equal(yt2?.kind, 'video');
+  assert.equal(yt2?.kind === 'video' ? yt2.videoId : '', 'dQw4w9WgXcQ');
+
+  const yt3 = parseYouTubeTarget('@NASA');
+  assert.equal(yt3?.kind, 'channel');
+  assert.equal(yt3?.kind === 'channel' ? yt3.handle : '', 'NASA');
+
+  const yt4 = parseYouTubeTarget('https://www.youtube.com/channel/UC_x5XG1OV2P6uZZ5FSM9Ttw');
+  assert.equal(yt4?.kind, 'channel');
+  assert.equal(yt4?.kind === 'channel' ? yt4.channelId : '', 'UC_x5XG1OV2P6uZZ5FSM9Ttw');
+
+  assert.equal(parseYouTubeTarget('just a question about space'), null);
+
+  const sample = Array.from({ length: 12 }, (_, idx) => ({
+    id: `vid${idx}`,
+    title: `Video ${idx}`,
+    publishedAt: '2026-12-01T00:00:00Z',
+    views: (idx + 1) * 10_000,
+    likes: 500,
+    comments: 50,
+    ratioToChannelAvg: (idx + 1) / 6,
+    thumbnailUrl: `https://i.ytimg.com/vi/vid${idx}/hqdefault.jpg`,
+  }));
+  const picked = selectComparisonThumbnails(sample, 8);
+  assert.equal(picked.length, 8);
+  assert.ok(picked.some((p) => p.role === 'top'));
+  assert.ok(picked.some((p) => p.role === 'baseline'));
 });

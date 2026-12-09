@@ -95,25 +95,31 @@ jobs:
           : "${SCOUT_STORE_PASSWORD:?Missing SCOUT_STORE_PASSWORD repository secret}"
           : "${SCOUT_KEY_PASSWORD:?Missing SCOUT_KEY_PASSWORD repository secret}"
 
-          signing_dir="$RUNNER_TEMP/mohsenscout-signing"
+          signing_dir="$RUNNER_TEMP/mohsenscout-ai-signing"
           mkdir -p "$signing_dir"
-          keystore="$signing_dir/MOHSEN-SCOUT-release-key.jks"
+          keystore="$signing_dir/MOHSEN-SCOUT-AI-release-key.jks"
           printf '%s' "$SCOUT_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$keystore"
           chmod 600 "$keystore"
 
-          key_info="$RUNNER_TEMP/mohsenscout-signing-key-info.txt"
+          key_info="$RUNNER_TEMP/mohsenscout-ai-signing-key-info.txt"
           keytool -list -v -keystore "$keystore" \
             -storepass "$SCOUT_STORE_PASSWORD" \
             -alias "$SCOUT_SIGNING_ALIAS" > "$key_info"
 
           actual_fingerprint="$(awk -F': ' '/SHA256: / { gsub(":", "", $2); print tolower($2); exit }' "$key_info")"
+          if [[ ! "$actual_fingerprint" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Could not extract a valid 64-character SHA-256 certificate fingerprint from the keystore."
+            exit 1
+          fi
+
           expected_fingerprint="7808dbe5572083b0fd5710f2bec57c313004c665100e0da637b7fe7d8f387970"
           if [[ "$actual_fingerprint" != "$expected_fingerprint" ]]; then
-            echo "::error::The configured keystore certificate does not match the MOHSEN SCOUT release certificate."
+            echo "::error::The configured keystore certificate does not match the existing MOHSEN SCOUT NEXT release certificate."
             exit 1
           fi
 
           echo "SCOUT_SIGNING_KEYSTORE=$keystore" >> "$GITHUB_ENV"
+          echo "SCOUT_VERIFIED_SHA256=$actual_fingerprint" >> "$GITHUB_ENV"
           echo "Release keystore and certificate fingerprint verified."
 
       - name: Build, align, sign and verify the ARM64 Release APK
@@ -140,8 +146,8 @@ jobs:
 
           package_info="$("$ANDROID_SDK_ROOT/build-tools/37.0.0/aapt" dump badging "$apk" | grep "^package:")"
           grep -Fq "name='com.mohsenmozafari.scoutnext'" <<< "$package_info"
-          grep -Fq "versionCode='1'" <<< "$package_info"
-          grep -Fq "versionName='1.0.0'" <<< "$package_info"
+          grep -Fq "versionCode='2'" <<< "$package_info"
+          grep -Fq "versionName='1.0.1'" <<< "$package_info"
 
           apk_abis="$(unzip -Z1 "$apk" | awk -F/ '$1 == "lib" && NF >= 3 { print $2 }' | sort -u)"
           if [[ "$apk_abis" != "arm64-v8a" ]]; then
@@ -150,13 +156,13 @@ jobs:
           fi
 
           "$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apk-signature.txt"
-          grep -Fq "7808dbe5572083b0fd5710f2bec57c313004c665100e0da637b7fe7d8f387970" "$RUNNER_TEMP/apk-signature.txt"
+          grep -Fq "$SCOUT_VERIFIED_SHA256" "$RUNNER_TEMP/apk-signature.txt"
 
           {
-            echo "### MOHSEN SCOUT Release APK"
+            echo "### MOHSEN SCOUT NEXT Release APK"
             echo "- Source commit: $GITHUB_SHA"
             echo "- Package: com.mohsenmozafari.scoutnext"
-            echo "- Version: 1.0.0 (versionCode 1)"
+            echo "- Version: 1.0.1 (versionCode 2)"
             echo "- Build: signed ARM64 Release APK only"
             echo "- SHA-256:"
             echo '  ```'

@@ -82,6 +82,11 @@ import {
   useModel,
   type TranslationMode,
 } from '@/lib/scout/translation';
+import {
+  GEMINI_MODELS,
+  useGeminiConnection,
+  type GeminiModelId,
+} from '@/lib/scout/gemini-connection';
 import { apiProblem, clearVideoCache, invalidKey, testKey, type Video } from '@/lib/scout/youtube';
 import { ink } from '@/lib/scout/theme';
 
@@ -91,7 +96,7 @@ type LibraryEntry =
 
 type SectionView = 'saved' | 'projects' | 'settings';
 type FilterTab = 'all' | 'stories' | 'videos';
-type SettingsPanelKey = 'translation' | 'api' | 'reminder' | 'backup' | 'storage';
+type SettingsPanelKey = 'translation' | 'api' | 'gemini' | 'reminder' | 'backup' | 'storage';
 
 const translationModes: { label: string; value: TranslationMode }[] = [
   { label: 'Auto (Offline + Online)', value: 'auto' },
@@ -199,6 +204,54 @@ export default function Library() {
   const { items, ready, error: savedError, load, merge, replace: replaceStories } = useSaved();
   const { status, mode, problem, check, download, setMode } = useModel();
   const { configured, status: connection, initialize, mark, remove, replace } = useConnection();
+  const {
+    hasKey: geminiConfigured,
+    model: geminiModel,
+    dailyCount: geminiDailyCount,
+    saveKey: saveGeminiApiKey,
+    clearKey: clearGeminiApiKey,
+    setModel: setGeminiModelPref,
+    testKey: testGeminiApiKey,
+    resetDailyCount: resetGeminiDailyCount,
+  } = useGeminiConnection();
+  const [geminiKeyInput, setGeminiKeyInput] = useState('');
+  const [geminiBusy, setGeminiBusy] = useState<'save' | 'test' | 'remove' | null>(null);
+  const [geminiFeedback, setGeminiFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const geminiAction = useCallback(
+    async (kind: 'save' | 'test' | 'remove') => {
+      setGeminiFeedback(null);
+      setGeminiBusy(kind);
+      try {
+        if (kind === 'save') {
+          const saved = await saveGeminiApiKey(geminiKeyInput);
+          setGeminiKeyInput('');
+          setGeminiFeedback(
+            saved
+              ? { ok: true, text: 'کلید Google Gemini به صورت محلی ذخیره شد.' }
+              : { ok: false, text: 'کلیدی وارد نشد.' },
+          );
+        } else if (kind === 'remove') {
+          await clearGeminiApiKey();
+          setGeminiKeyInput('');
+          setGeminiFeedback({ ok: true, text: 'کلید Google Gemini حذف شد.' });
+        } else {
+          const { readGeminiKey } = await import('@/lib/scout/gemini-connection');
+          const active = geminiKeyInput.trim() || (await readGeminiKey()) || '';
+          const res = await testGeminiApiKey(active, geminiModel);
+          setGeminiFeedback({ ok: res.ok, text: res.message });
+        }
+      } catch (err) {
+        setGeminiFeedback({
+          ok: false,
+          text: err instanceof Error ? err.message : 'عملیات Gemini با خطا مواجه شد.',
+        });
+      } finally {
+        setGeminiBusy(null);
+      }
+    },
+    [clearGeminiApiKey, geminiKeyInput, geminiModel, saveGeminiApiKey, testGeminiApiKey],
+  );
   const spaceAt = useNews((s) => s.space.updated);
   const youtubeAt = useNews((s) => s.youtube.updated);
   const clearFeed = useNews((s) => s.clear);
@@ -1190,6 +1243,92 @@ export default function Library() {
                         onPress={() => void keyAction('remove')}
                         busy={keyBusy === 'remove'}
                         disabled={!!keyBusy}
+                      />
+                    )}
+                  </View>
+                </AccordionCard>
+
+                <AccordionCard
+                  heading="Google Gemini AI"
+                  badge={
+                    geminiConfigured ? `امروز: ${geminiDailyCount}` : 'ثبت نشده'
+                  }
+                  tone={geminiConfigured ? 'live' : 'neutral'}
+                  icon={<Sparkles color={ink.accent} size={17} strokeWidth={1.85} />}
+                  expanded={openSetting === 'gemini'}
+                  onToggle={() => toggleSetting('gemini')}
+                >
+                  <Text style={ui.small}>
+                    شمارنده درخواست‌های امروز: {geminiDailyCount} درخواست (مدل فعال: {geminiModel})
+                  </Text>
+                  <Choices
+                    value={geminiModel}
+                    choices={GEMINI_MODELS.map((m) => ({
+                      label: m.label.replace('Gemini ', ''),
+                      value: m.id,
+                    }))}
+                    onChange={(next) => {
+                      void setGeminiModelPref(next as GeminiModelId);
+                    }}
+                  />
+                  <TextField>
+                    <Label>
+                      <Text style={ui.label}>Google Gemini API Key</Text>
+                    </Label>
+                    <Input
+                      style={styles.keyInput}
+                      value={geminiKeyInput}
+                      placeholder={
+                        geminiConfigured ? 'کلید جدید برای جایگزینی وارد کنید' : 'کلید شخصی Gemini API (AIza...)'
+                      }
+                      placeholderTextColor={ink.quiet}
+                      onChangeText={setGeminiKeyInput}
+                      secureTextEntry
+                      autoCorrect={false}
+                      autoCapitalize="none"
+                    />
+                  </TextField>
+                  {webSession && (
+                    <Text style={ui.small}>
+                      در مرورگر وب کلید فقط در همین نشست نگهداری می‌شود؛ روی موبایل به صورت رمزنگاری‌شده در دستگاه ذخیره می‌شود.
+                    </Text>
+                  )}
+                  {geminiFeedback && (
+                    <Text
+                      style={[
+                        ui.small,
+                        { color: geminiFeedback.ok ? ink.live : ink.danger },
+                      ]}
+                    >
+                      {geminiFeedback.text}
+                    </Text>
+                  )}
+                  <View style={ui.wrap}>
+                    <Action
+                      title={geminiConfigured ? 'جایگزینی کلید' : 'ذخیره کلید'}
+                      primary
+                      onPress={() => void geminiAction('save')}
+                      busy={geminiBusy === 'save'}
+                      disabled={!geminiKeyInput.trim() || !!geminiBusy}
+                    />
+                    <Action
+                      title="تست اتصال"
+                      onPress={() => void geminiAction('test')}
+                      busy={geminiBusy === 'test'}
+                      disabled={(!geminiConfigured && !geminiKeyInput.trim()) || !!geminiBusy}
+                    />
+                    {geminiConfigured && (
+                      <Action
+                        title="حذف کلید"
+                        onPress={() => void geminiAction('remove')}
+                        busy={geminiBusy === 'remove'}
+                        disabled={!!geminiBusy}
+                      />
+                    )}
+                    {geminiDailyCount > 0 && (
+                      <Action
+                        title="صفر کردن شمارنده"
+                        onPress={() => void resetGeminiDailyCount()}
                       />
                     )}
                   </View>

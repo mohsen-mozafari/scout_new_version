@@ -1,6 +1,9 @@
+import * as Clipboard from 'expo-clipboard';
 import { Input, PressableFeedback, Spinner } from 'heroui-native';
 import {
+  Check,
   Clock,
+  Copy,
   KeyRound,
   Pin,
   RotateCcw,
@@ -13,15 +16,25 @@ import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CosmicBackdrop } from '@/components/scout/CosmicBackdrop';
 import { Action, Choices, ErrorText, ui } from '@/components/scout/DeskUI';
+import {
+  GeminiAnalyzerModal,
+  type AnalyzerRequest,
+} from '@/components/scout/GeminiAnalyzerModal';
 import { VideoCard } from '@/components/scout/VideoCard';
 import { VideoPlayerModal } from '@/components/scout/VideoPlayerModal';
 import { SafeAreaView } from '@/components/ui/primitives/SafeAreaView';
 import { getKey, useConnection } from '@/lib/scout/connection';
+import { useNews } from '@/lib/scout/news-store';
 import {
   DAILY_YOUTUBE_QUOTA_LIMIT,
   todayKey,
   useResearch,
 } from '@/lib/scout/research-store';
+import {
+  buildDailySignalPrompt,
+  detectContentGaps,
+  detectOutliers,
+} from '@/lib/scout/signals';
 import { ink } from '@/lib/scout/theme';
 import {
   apiProblem,
@@ -116,10 +129,14 @@ export default function YouTubeSearchScreen() {
   const [error, setError] = useState('');
   const [searchedOnce, setSearchedOnce] = useState(() => (lastSearch?.items.length ?? 0) > 0);
   const [playing, setPlaying] = useState<Video | null>(null);
+  const [analyzerReq, setAnalyzerReq] = useState<AnalyzerRequest | null>(null);
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [hydratedFrom, setHydratedFrom] = useState<number | null>(() => lastSearch?.savedAt ?? null);
   const [userEdited, setUserEdited] = useState(false);
 
+  const spaceStories = useNews((s) => s.space.items);
   const searchAbortRef = useRef<AbortController | null>(null);
+  const promptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   if (!userEdited && hydratedFrom === null && lastSearch) {
     setHydratedFrom(lastSearch.savedAt);
@@ -134,6 +151,7 @@ export default function YouTubeSearchScreen() {
     void initializeConnection();
     return () => {
       searchAbortRef.current?.abort();
+      if (promptTimerRef.current) clearTimeout(promptTimerRef.current);
     };
   }, [initializeConnection]);
 
@@ -150,6 +168,11 @@ export default function YouTubeSearchScreen() {
   }, [options]);
 
   const savedSet = useMemo(() => new Set(savedVideos.map((v) => v.id)), [savedVideos]);
+  const outliers = useMemo(() => detectOutliers(items), [items]);
+  const outlierCount = useMemo(
+    () => Object.values(outliers).filter((sig) => sig.isOutlier).length,
+    [outliers],
+  );
 
   const matchedPinned = useMemo(
     () =>
@@ -316,16 +339,58 @@ export default function YouTubeSearchScreen() {
 
   const handlePlay = useCallback((video: Video) => setPlaying(video), []);
 
+  const handleAnalyzeVideo = useCallback((video: Video) => {
+    setAnalyzerReq({
+      kind: 'video',
+      videoId: video.id,
+      title: video.title,
+      channel: video.channel,
+    });
+  }, []);
+
+  const handleAnalyzeChannel = useCallback((video: Video) => {
+    setAnalyzerReq({
+      kind: 'channel',
+      channelId: video.channelId,
+      handle: video.channelId ? undefined : video.channel.replace(/\s+/g, ''),
+      title: video.channel,
+    });
+  }, []);
+
+  const handleCopySignalPrompt = useCallback(async () => {
+    const gaps = detectContentGaps(spaceStories, items);
+    const prompt = buildDailySignalPrompt({
+      stories: spaceStories,
+      videos: items,
+      outliers,
+      gaps,
+    });
+    await Clipboard.setStringAsync(prompt);
+    setCopiedPrompt(true);
+    if (promptTimerRef.current) clearTimeout(promptTimerRef.current);
+    promptTimerRef.current = setTimeout(() => setCopiedPrompt(false), 1600);
+  }, [items, outliers, spaceStories]);
+
   const renderVideo = useCallback(
     ({ item }: { item: Video }) => (
       <VideoCard
         video={item}
         saved={savedSet.has(item.id)}
+        outlier={outliers[item.id]}
         onPlay={handlePlay}
         onToggleSave={toggleSavedVideo}
+        onAnalyzeVideo={handleAnalyzeVideo}
+        onAnalyzeChannel={handleAnalyzeChannel}
       />
     ),
-    [handlePlay, savedSet, toggleSavedVideo],
+    [
+      handleAnalyzeChannel,
+      handleAnalyzeVideo,
+      handlePlay,
+      outliers,
+      savedSet,
+      toggleSavedVideo,
+    ],
   );
 
   const header = (
@@ -625,26 +690,43 @@ export default function YouTubeSearchScreen() {
         <View style={styles.resultsBar}>
           <Text style={ui.small}>
             {items.length} {items.length === 1 ? 'video' : 'videos'}
+            {outlierCount > 0 ? ` · ${outlierCount} Outlier` : ''}
             {todayQuotaUsed > 0
               ? ` · ${todayQuotaUsed.toLocaleString()}/${DAILY_YOUTUBE_QUOTA_LIMIT.toLocaleString()} quota`
               : ''}
           </Text>
-          {!!query.trim() && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <PressableFeedback
               accessibilityRole="button"
-              onPress={handleTogglePin}
-              style={[styles.pinAction, matchedPinned && styles.pinActionActive]}
+              onPress={() => void handleCopySignalPrompt()}
+              style={styles.pinAction}
             >
-              <Pin
-                size={12}
-                color={matchedPinned ? ink.accent : ink.secondary}
-                strokeWidth={2}
-              />
-              <Text style={[styles.pinActionText, matchedPinned && { color: ink.accent }]}>
-                {matchedPinned ? 'Pinned' : 'Pin query'}
+              {copiedPrompt ? (
+                <Check size={12} color={ink.live} strokeWidth={2.2} />
+              ) : (
+                <Copy size={12} color={ink.accent} strokeWidth={2} />
+              )}
+              <Text style={[styles.pinActionText, { color: copiedPrompt ? ink.live : ink.accent }]}>
+                {copiedPrompt ? 'کپی شد' : 'کپی پرامپت'}
               </Text>
             </PressableFeedback>
-          )}
+            {!!query.trim() && (
+              <PressableFeedback
+                accessibilityRole="button"
+                onPress={handleTogglePin}
+                style={[styles.pinAction, matchedPinned && styles.pinActionActive]}
+              >
+                <Pin
+                  size={12}
+                  color={matchedPinned ? ink.accent : ink.secondary}
+                  strokeWidth={2}
+                />
+                <Text style={[styles.pinActionText, matchedPinned && { color: ink.accent }]}>
+                  {matchedPinned ? 'Pinned' : 'Pin query'}
+                </Text>
+              </PressableFeedback>
+            )}
+          </View>
         </View>
       )}
     </View>
@@ -702,6 +784,11 @@ export default function YouTubeSearchScreen() {
           onClose={() => setPlaying(null)}
           saved={playing ? savedSet.has(playing.id) : false}
           onToggleSave={toggleSavedVideo}
+        />
+
+        <GeminiAnalyzerModal
+          request={analyzerReq}
+          onClose={() => setAnalyzerReq(null)}
         />
       </SafeAreaView>
     </View>

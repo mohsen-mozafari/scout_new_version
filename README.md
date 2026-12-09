@@ -36,7 +36,7 @@ On Android, go to **Library → Offline Persian Translation** and select **Downl
 
 ## Signed Android APK
 
-This repository builds **MOHSEN SCOUT NEXT** as a separate Android application that can be installed alongside the earlier MOHSEN SCOUT app. Its dedicated Android application ID is `com.mohsenmozafari.scoutnext` (the earlier copied project used `me.bilt.mohsenscout.standalone`), so Android treats the two apps as separate installs. Its first release is version `1.0.0` with Android `versionCode` 1. Increase `versionCode` for every subsequent update to this app. This repository uses its own dedicated Android release keystore; never reuse the previous app's keystore and never commit any keystore, password, account token or signing credential.
+This repository builds **MOHSEN SCOUT NEXT** as a separate Android application that can be installed alongside the earlier MOHSEN SCOUT app. Its dedicated Android application ID is `com.mohsenmozafari.scoutnext` (the earlier copied project used `me.bilt.mohsenscout.standalone`), so Android treats the two apps as separate installs. This update is version `1.0.1` with Android `versionCode` 2. Keep the application ID and release certificate unchanged for upgrade compatibility; increase `versionCode` for every subsequent update. This repository uses its own dedicated Android release keystore; never reuse the previous app's keystore and never commit any keystore, password, account token or signing credential.
 
 On a machine with the Android build toolchain, set `ANDROID_SDK_ROOT`, `ANDROID_BUILD_TOOLS`, `SCOUT_SIGNING_KEYSTORE` (absolute local path), `SCOUT_SIGNING_ALIAS`, `SCOUT_STORE_PASSWORD` and `SCOUT_KEY_PASSWORD` from your environment or local secret store. From a clean release checkout:
 
