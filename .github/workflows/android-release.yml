@@ -56,6 +56,9 @@ jobs:
             echo "ANDROID_BUILD_TOOLS=37.0.0"
           } >> "$GITHUB_ENV"
 
+      - name: Refresh lockfile for the Expo-compatible React Native patch
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
       - name: Install locked JavaScript dependencies
         run: npm ci
 
@@ -104,7 +107,7 @@ jobs:
             -alias "$SCOUT_SIGNING_ALIAS" > "$key_info"
 
           actual_fingerprint="$(awk -F': ' '/SHA256: / { gsub(":", "", $2); print tolower($2); exit }' "$key_info")"
-          expected_fingerprint="f0907312e5e874dd69c6d142b7160dd2ffac739e332203929776a0feb485f24a"
+          expected_fingerprint="7808dbe5572083b0fd5710f2bec57c313004c665100e0da637b7fe7d8f387970"
           if [[ "$actual_fingerprint" != "$expected_fingerprint" ]]; then
             echo "::error::The configured keystore certificate does not match the MOHSEN SCOUT release certificate."
             exit 1
@@ -136,9 +139,9 @@ jobs:
           fi
 
           package_info="$("$ANDROID_SDK_ROOT/build-tools/37.0.0/aapt" dump badging "$apk" | grep "^package:")"
-          grep -Fq "name='me.bilt.mohsenscout.standalone'" <<< "$package_info"
-          grep -Fq "versionCode='2'" <<< "$package_info"
-          grep -Fq "versionName='1.0.1'" <<< "$package_info"
+          grep -Fq "name='com.mohsenmozafari.scoutnext'" <<< "$package_info"
+          grep -Fq "versionCode='1'" <<< "$package_info"
+          grep -Fq "versionName='1.0.0'" <<< "$package_info"
 
           apk_abis="$(unzip -Z1 "$apk" | awk -F/ '$1 == "lib" && NF >= 3 { print $2 }' | sort -u)"
           if [[ "$apk_abis" != "arm64-v8a" ]]; then
@@ -147,13 +150,13 @@ jobs:
           fi
 
           "$ANDROID_SDK_ROOT/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apk-signature.txt"
-          grep -Fq "f0907312e5e874dd69c6d142b7160dd2ffac739e332203929776a0feb485f24a" "$RUNNER_TEMP/apk-signature.txt"
+          grep -Fq "7808dbe5572083b0fd5710f2bec57c313004c665100e0da637b7fe7d8f387970" "$RUNNER_TEMP/apk-signature.txt"
 
           {
             echo "### MOHSEN SCOUT Release APK"
             echo "- Source commit: $GITHUB_SHA"
-            echo "- Package: me.bilt.mohsenscout.standalone"
-            echo "- Version: 1.0.1 (versionCode 2)"
+            echo "- Package: com.mohsenmozafari.scoutnext"
+            echo "- Version: 1.0.0 (versionCode 1)"
             echo "- Build: signed ARM64 Release APK only"
             echo "- SHA-256:"
             echo '  ```'

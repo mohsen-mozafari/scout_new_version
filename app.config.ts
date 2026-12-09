@@ -12,14 +12,14 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 
   return {
     ...config,
-    name: 'MOHSEN SCOUT',
+    name: 'MOHSEN SCOUT NEXT',
     icon: './public/icons/scout-1024.png',
     backgroundColor: splash.backgroundColor,
-    slug: 'mohsenscout-standalone',
-    version: process.env.BILT_APP_VERSION ?? '1.0.1',
+    slug: 'mohsenscout-next',
+    version: process.env.BILT_APP_VERSION ?? '1.0.0',
     orientation: 'portrait',
     userInterfaceStyle: 'dark',
-    scheme: 'mohsenscoutstandalone',
+    scheme: 'mohsenscoutnext',
     runtimeVersion: {
       policy: 'appVersion',
     },
@@ -50,11 +50,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         ],
       },
       supportsTablet: true,
-      bundleIdentifier: process.env.BILT_IOS_BUNDLE_ID ?? 'me.bilt.mohsenscout.standalone',
+      bundleIdentifier: 'com.mohsenmozafari.scoutnext',
     },
     android: {
-      package: process.env.BILT_ANDROID_PACKAGE ?? 'me.bilt.mohsenscout.standalone',
-      versionCode: 2,
+      package: 'com.mohsenmozafari.scoutnext',
+      versionCode: 1,
       blockedPermissions: [
         'android.permission.READ_EXTERNAL_STORAGE',
         'android.permission.READ_MEDIA_IMAGES',

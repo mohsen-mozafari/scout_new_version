@@ -13,6 +13,8 @@ jobs:
         with:
           node-version: '24'
           cache: npm
+      - name: Refresh lockfile for the Expo-compatible React Native patch
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - run: npm ci
       - run: npm run lint
       - run: npm run lint:css
